@@ -383,7 +383,7 @@ export function TenantDashboardClientPage({
                 <p className="font-semibold">
                   {Number(
                     selectedAgreement.monthlyRentalPrice,
-                  ).toLocaleString()}{" "}
+                  ).toLocaleString("en-US")}{" "}
                   Birr
                 </p>
               </div>
@@ -442,21 +442,21 @@ export function TenantDashboardClientPage({
                             <TableCell className="text-right text-xs">
                               <div className="font-semibold text-sm text-foreground">
                                 {Number(bill.totalAmount).toLocaleString(
-                                  undefined,
+                                  "en-US",
                                   { minimumFractionDigits: 2 },
                                 )}
                               </div>
                               <div className="text-muted-foreground">
                                 Rent:{" "}
                                 {Number(bill.rentAmount).toLocaleString(
-                                  undefined,
+                                  "en-US",
                                   { minimumFractionDigits: 2 },
                                 )}
                               </div>
                               {utilityTotal > 0 && (
                                 <div className="text-muted-foreground">
                                   Utility:{" "}
-                                  {utilityTotal.toLocaleString(undefined, {
+                                  {utilityTotal.toLocaleString("en-US", {
                                     minimumFractionDigits: 2,
                                   })}
                                 </div>
@@ -465,7 +465,7 @@ export function TenantDashboardClientPage({
                                 <div className="text-destructive font-medium">
                                   Penalty:{" "}
                                   {Number(bill.penaltyAmount).toLocaleString(
-                                    undefined,
+                                    "en-US",
                                     { minimumFractionDigits: 2 },
                                   )}
                                 </div>
@@ -527,7 +527,7 @@ export function TenantDashboardClientPage({
                                 </span>{" "}
                                 <span>
                                   {Number(bill.rentAmount).toLocaleString(
-                                    undefined,
+                                    "en-US",
                                     { minimumFractionDigits: 2 },
                                   )}
                                 </span>
@@ -539,7 +539,7 @@ export function TenantDashboardClientPage({
                                   Utilities:
                                 </span>{" "}
                                 <span>
-                                  {utilityTotal.toLocaleString(undefined, {
+                                  {utilityTotal.toLocaleString("en-US", {
                                     minimumFractionDigits: 2,
                                   })}
                                 </span>
@@ -550,7 +550,7 @@ export function TenantDashboardClientPage({
                                 <span className="font-medium">Penalty:</span>{" "}
                                 <span className="font-medium">
                                   {Number(bill.penaltyAmount).toLocaleString(
-                                    undefined,
+                                    "en-US",
                                     { minimumFractionDigits: 2 },
                                   )}
                                 </span>
@@ -563,7 +563,7 @@ export function TenantDashboardClientPage({
                               </span>{" "}
                               <span className="text-primary">
                                 {Number(bill.totalAmount).toLocaleString(
-                                  undefined,
+                                  "en-US",
                                   { minimumFractionDigits: 2 },
                                 )}{" "}
                                 Birr

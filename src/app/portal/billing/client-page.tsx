@@ -11,6 +11,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   CheckCircle,
   Phone,
@@ -48,6 +49,12 @@ import {
 import type { Bill, Agreement, Space } from "@prisma/client";
 import { format, parseISO } from "date-fns";
 import { Badge } from "@/components/ui/badge";
+
+const formatAmount = (n: number) =>
+  Number(n).toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 
 // --- Type Definitions ---
 interface BillInfo extends Omit<
@@ -104,6 +111,9 @@ export function BillingClientPage({
   const [selectedAgreementId, setSelectedAgreementId] = useState<string | null>(
     null,
   );
+  // Number of bills selected, counted from the oldest bill. Selection is always
+  // a continuous run starting at the oldest bill, so no bill can be skipped.
+  const [selectedCount, setSelectedCount] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
 
@@ -114,6 +124,11 @@ export function BillingClientPage({
       if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
     };
   }, []);
+
+  // Reset the selection (oldest bill only) whenever the agreement changes
+  useEffect(() => {
+    setSelectedCount(1);
+  }, [selectedAgreementId]);
 
   const handleGetBillingInfo = async () => {
     setIsLoading(true);
@@ -145,26 +160,49 @@ export function BillingClientPage({
     return billingInfo.agreements.find((ag) => ag.id === selectedAgreementId);
   }, [selectedAgreementId, billingInfo]);
 
-  const totalAmountForSelectedAgreement = useMemo(() => {
-    return (
-      selectedAgreement?.bills.reduce(
-        (sum, bill) => sum + bill.totalAmount,
-        0,
-      ) ?? 0
+  // Bills sorted oldest -> newest so the payment order is always enforced
+  const sortedBills = useMemo(() => {
+    if (!selectedAgreement) return [];
+    return [...selectedAgreement.bills].sort(
+      (a, b) =>
+        new Date(a.billDate).getTime() - new Date(b.billDate).getTime(),
     );
   }, [selectedAgreement]);
 
+  const selectedBills = useMemo(
+    () => sortedBills.slice(0, selectedCount),
+    [sortedBills, selectedCount],
+  );
+
+  const totalAmountForSelectedAgreement = useMemo(() => {
+    return selectedBills.reduce((sum, bill) => sum + bill.totalAmount, 0);
+  }, [selectedBills]);
+
+  const handleToggleBill = (index: number) => {
+    if (index < selectedCount) {
+      // Unchecking a bill also unchecks every later bill
+      setSelectedCount(index);
+    } else if (index === selectedCount) {
+      // Only the next bill in order can be checked
+      setSelectedCount(index + 1);
+    }
+  };
+
   const handlePayNow = async () => {
-    if (!selectedAgreement || !totalAmountForSelectedAgreement) {
+    if (
+      !selectedAgreement ||
+      selectedBills.length === 0 ||
+      !totalAmountForSelectedAgreement
+    ) {
       toast({
         title: "Error",
-        description: "No agreement or amount to pay.",
+        description: "Please select at least one bill to pay.",
         variant: "destructive",
       });
       return;
     }
 
-    const billIds = selectedAgreement.bills.map((b) => b.id);
+    const billIds = selectedBills.map((b) => b.id);
     setIsLoading(true);
     const result = await initiatePaymentAction(
       billIds,
@@ -325,74 +363,100 @@ export function BillingClientPage({
                       <h3 className="font-semibold text-lg text-foreground">
                         Bills for {selectedAgreement.space?.spaceIdName}
                       </h3>
+                      <p className="text-xs text-muted-foreground">
+                        Select the bills you want to pay. Bills must be paid in
+                        order, starting with the oldest.
+                      </p>
                       <Accordion type="single" collapsible className="w-full">
-                        {selectedAgreement.bills.map((bill) => (
+                        {sortedBills.map((bill, index) => (
                           <AccordionItem
                             value={bill.id}
                             key={bill.id}
                             className="border-b"
                           >
-                            <AccordionTrigger className="font-medium hover:no-underline text-base">
-                              <div className="flex justify-between w-full items-center pr-4">
-                                <span>
-                                  Bill for {format(bill.billDate, "MMM yyyy")}
-                                </span>
-                                <span className="font-semibold text-foreground">
-                                  {bill.totalAmount.toFixed(2)} Birr
-                                </span>
-                              </div>
-                            </AccordionTrigger>
-                            <AccordionContent className="px-4 pt-2 pb-4 bg-background/50 rounded-b-md">
-                              <div className="space-y-2 text-sm">
-                                <div className="flex justify-between">
-                                  <span>Rent:</span>{" "}
-                                  <span>{bill.rentAmount.toFixed(2)}</span>
-                                </div>
-                                {(bill.utilityBreakdown || []).length > 0 && (
-                                  <div className="pl-4 border-l-2 border-primary/50 py-1 space-y-1">
+                            <div className="flex items-start gap-3">
+                              <Checkbox
+                                className="mt-5 shrink-0"
+                                checked={index < selectedCount}
+                                disabled={index > selectedCount}
+                                onCheckedChange={() => handleToggleBill(index)}
+                                aria-label={`Select bill for ${format(bill.billDate, "MMM yyyy")}`}
+                              />
+                              <div className="flex-1 min-w-0">
+                                <AccordionTrigger className="font-medium hover:no-underline text-base">
+                                  <div className="flex justify-between w-full items-center pr-4">
+                                    <span>
+                                      Bill for{" "}
+                                      {format(bill.billDate, "MMM yyyy")}
+                                    </span>
+                                    <span className="font-semibold text-foreground">
+                                      {formatAmount(bill.totalAmount)} Birr
+                                    </span>
+                                  </div>
+                                </AccordionTrigger>
+                                <AccordionContent className="px-4 pt-2 pb-4 bg-background/50 rounded-b-md">
+                                  <div className="space-y-2 text-sm">
                                     <div className="flex justify-between">
-                                      <span className="text-muted-foreground">
-                                        Utilities:
+                                      <span>Rent:</span>{" "}
+                                      <span>
+                                        {formatAmount(bill.rentAmount)}
                                       </span>
                                     </div>
-                                    {(bill.utilityBreakdown || []).map(
-                                      (item, index) => (
-                                        <div
-                                          key={index}
-                                          className="flex justify-between text-muted-foreground pl-2 text-xs"
-                                        >
-                                          <span>- {item.name}</span>
-                                          <span>{item.amount.toFixed(2)}</span>
+                                    {(bill.utilityBreakdown || []).length >
+                                      0 && (
+                                      <div className="pl-4 border-l-2 border-primary/50 py-1 space-y-1">
+                                        <div className="flex justify-between">
+                                          <span className="text-muted-foreground">
+                                            Utilities:
+                                          </span>
                                         </div>
-                                      ),
+                                        {(bill.utilityBreakdown || []).map(
+                                          (item, i) => (
+                                            <div
+                                              key={i}
+                                              className="flex justify-between text-muted-foreground pl-2 text-xs"
+                                            >
+                                              <span>- {item.name}</span>
+                                              <span>
+                                                {formatAmount(item.amount)}
+                                              </span>
+                                            </div>
+                                          ),
+                                        )}
+                                      </div>
                                     )}
+                                    {bill.penaltyAmount > 0 && (
+                                      <div className="flex justify-between text-destructive font-medium">
+                                        <span>Penalty:</span>{" "}
+                                        <span>
+                                          {formatAmount(bill.penaltyAmount)}
+                                        </span>
+                                      </div>
+                                    )}
+                                    <div className="border-t my-2"></div>
+                                    <div className="flex justify-between font-bold text-base">
+                                      <span>Total:</span>{" "}
+                                      <span>
+                                        {formatAmount(bill.totalAmount)}
+                                      </span>
+                                    </div>
                                   </div>
-                                )}
-                                {bill.penaltyAmount > 0 && (
-                                  <div className="flex justify-between text-destructive font-medium">
-                                    <span>Penalty:</span>{" "}
-                                    <span>{bill.penaltyAmount.toFixed(2)}</span>
-                                  </div>
-                                )}
-                                <div className="border-t my-2"></div>
-                                <div className="flex justify-between font-bold text-base">
-                                  <span>Total:</span>{" "}
-                                  <span>{bill.totalAmount.toFixed(2)}</span>
-                                </div>
+                                </AccordionContent>
                               </div>
-                            </AccordionContent>
+                            </div>
                           </AccordionItem>
                         ))}
                       </Accordion>
 
                       <div className="border-t pt-4">
                         <p className="text-sm text-muted-foreground">
-                          Total to Pay for this Agreement
+                          Total to Pay for {selectedBills.length} selected{" "}
+                          {selectedBills.length === 1 ? "bill" : "bills"}
                         </p>
                         <p className="text-4xl font-bold font-headline text-primary flex items-baseline gap-2">
                           <Banknote className="h-8 w-8" />
                           {totalAmountForSelectedAgreement.toLocaleString(
-                            undefined,
+                            "en-US",
                             {
                               minimumFractionDigits: 2,
                               maximumFractionDigits: 2,
@@ -406,12 +470,12 @@ export function BillingClientPage({
                       <Button
                         onClick={handlePayNow}
                         className="w-full h-12 text-lg"
-                        disabled={isLoading}
+                        disabled={isLoading || selectedBills.length === 0}
                       >
                         {isLoading ? (
                           <Loader2 className="mr-2 h-5 w-5 animate-spin" />
                         ) : null}
-                        Pay Total Amount
+                        Pay Selected Amount
                       </Button>
                     </div>
                   )}
