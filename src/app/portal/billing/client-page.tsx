@@ -413,7 +413,7 @@ export function BillingClientPage({
                                         {(bill.utilityBreakdown || []).map(
                                           (item, i) => (
                                             <div
-                                              key={i}
+                                               key={i}
                                               className="flex justify-between text-muted-foreground pl-2 text-xs"
                                             >
                                               <span>- {item.name}</span>

@@ -39,6 +39,7 @@ const PUBLIC_ROUTES = [
   "/portal/error",
   "/api/portal/payment-callback",
   "/api/portal/Arifcallback",
+  "/api/t24",
 ];
 
 export async function middleware(request: NextRequest) {
