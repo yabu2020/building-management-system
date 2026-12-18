@@ -39,7 +39,8 @@ const PUBLIC_ROUTES = [
   "/portal/error",
   "/api/portal/payment-callback",
   "/api/portal/Arifcallback",
-  "/api/t24",
+  "/api/t24", // server-to-server; protected by x-api-key in the route
+  "/api/cron", // scheduled jobs; protected by CRON_SECRET in the route
 ];
 
 export async function middleware(request: NextRequest) {

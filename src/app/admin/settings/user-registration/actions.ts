@@ -1,4 +1,5 @@
 "use server";
+import { sendCredentialsSms } from "@/lib/services/notificationService";
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
@@ -99,6 +100,9 @@ export async function createUserAndAccountAction(
       targetName: localUser.name || `${firstName} ${lastName}`.trim(),
       metadata: { email, phoneNumber },
     });
+
+    // SMS with the phone number (username) and temporary password.
+    await sendCredentialsSms(phoneNumber, tempPassword);
 
     // Send welcome email
     const emailHtml = `

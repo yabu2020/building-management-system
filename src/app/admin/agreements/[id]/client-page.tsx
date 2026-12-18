@@ -42,6 +42,10 @@ import React from "react";
 import { useToast } from "@/hooks/use-toast";
 import { jsPDF } from "jspdf";
 import { usePermissions } from "@/contexts/PermissionContext";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { AgreementChangeView } from "@/lib/agreement-changes";
+import { EditAgreementDialog } from "./edit-agreement-dialog";
+import { AgreementHistory, PendingChangeCard } from "./agreement-changes-panel";
 
 // Helper to create a safe filename
 const sanitizeFilename = (name: string) => {
@@ -73,10 +77,16 @@ export interface AgreementWithRelations
 
 interface ViewAgreementClientPageProps {
   agreement: AgreementWithRelations | null;
+  changes: AgreementChangeView[];
+  endDateOnly: string | null;
+  currentUserId: string;
 }
 
 export function ViewAgreementClientPage({
   agreement: initialAgreement,
+  changes,
+  endDateOnly,
+  currentUserId,
 }: ViewAgreementClientPageProps) {
   const router = useRouter();
   const { toast } = useToast();
@@ -138,6 +148,9 @@ export function ViewAgreementClientPage({
     );
   }
 
+  const canEdit = isSuperAdmin || hasPermission("agreement:edit");
+  const canApprove = isSuperAdmin || hasPermission("agreement:approve");
+  const pendingChange = changes.find((c) => c.status === "Pending") ?? null;
   const tenantName = agreement.tenant?.name || "N/A";
   const spaceDescription = agreement.space
     ? `${agreement.space.spaceIdName}, ${agreement.space.buildingName}`
@@ -150,6 +163,20 @@ export function ViewAgreementClientPage({
         icon={FileText}
         description={`Details for agreement ID: ${agreement.id}`}
         actions={
+          <div className="flex flex-col sm:flex-row gap-2">
+            {canEdit && agreement.status === "Active" && (
+              <EditAgreementDialog
+                agreementId={agreement.id}
+                currentRent={Number(agreement.monthlyRentalPrice)}
+                currentEndDate={endDateOnly}
+                currentAdditionalTerms={agreement.additionalTerms ?? null}
+                disabledReason={
+                  pendingChange
+                    ? "A change is already waiting for approval."
+                    : null
+                }
+              />
+            )}
           <Link href="/admin/agreements" passHref>
             {" "}
             <Button variant="outline" className="w-full sm:w-auto">
@@ -157,8 +184,33 @@ export function ViewAgreementClientPage({
               <ArrowLeft className="mr-2 h-4 w-4" /> Back to All Agreements{" "}
             </Button>{" "}
           </Link>
+          </div>
         }
       />
+      <Tabs defaultValue="details">
+        <TabsList className="mb-4">
+          <TabsTrigger value="details">Details</TabsTrigger>
+          <TabsTrigger value="history">
+            Agreement history
+            {changes.length > 0 ? ` (${changes.length})` : ""}
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="history">
+          <Card className="shadow-lg">
+            <CardContent className="pt-6">
+              <AgreementHistory changes={changes} />
+            </CardContent>
+          </Card>
+        </TabsContent>
+        <TabsContent value="details">
+      {pendingChange && (
+        <PendingChangeCard
+          change={pendingChange}
+          canApprove={canApprove}
+          isOwnRequest={pendingChange.requestedById === currentUserId}
+          isSuperAdmin={isSuperAdmin}
+        />
+      )}
       <Card className="shadow-lg">
         <CardHeader>
           <CardTitle className="font-headline text-xl">
@@ -277,6 +329,8 @@ export function ViewAgreementClientPage({
           )}
         </CardFooter>
       </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

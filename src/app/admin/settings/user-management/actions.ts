@@ -1,4 +1,5 @@
 "use server";
+import { sendCredentialsSms } from "@/lib/services/notificationService";
 
 import { revalidatePath } from "next/cache";
 import { databaseService } from "@/lib/services/databaseService";
@@ -626,6 +627,10 @@ export async function resetUserPasswordAction(
       password: null, // Remove the main password
       tempPassword: tempPassword, // Store the plain temporary password
     });
+
+    if (userToUpdate?.phoneNumber) {
+      await sendCredentialsSms(userToUpdate.phoneNumber, tempPassword);
+    }
 
     // --- Audit log: user's password was reset ---
     // Never store the actual password (temp or otherwise) in the log.

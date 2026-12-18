@@ -461,8 +461,8 @@ export async function createFullAgreementAction(
         },
       });
 
-      return { agreementId: agreement.id, spaceIdName: spaceRecord.spaceIdName };
-    });
+           return { agreementId: agreement.id, spaceIdName: spaceRecord.spaceIdName };
+    }, { maxWait: 10000, timeout: 30000 });
 
     const newAgreementId = newAgreementResult.agreementId;
 

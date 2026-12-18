@@ -26,7 +26,11 @@ export type AuditAction =
   | "LOGIN"
   | "LOGIN_FAILED"
   | "LOGOUT"
-  | "RECORDED";
+  | "RECORDED"
+  | "CHANGE_REQUESTED"
+  | "CHANGE_APPROVED"
+  | "CHANGE_REJECTED"
+  | "NOTIFIED";
 
 interface LogAuditEventParams {
   category: AuditCategory;

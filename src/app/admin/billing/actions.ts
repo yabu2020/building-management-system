@@ -43,6 +43,7 @@ import {
 } from "@/lib/billing-schedule";
 import { getUserAndManagedIds } from "@/lib/actions/server-helpers";
 import { prisma } from "@/lib/prisma";
+import { applyDueRentChanges } from "@/lib/agreement-changes";
 import {
   toUtcStartOfDay,
   isAfterUtcDay,
@@ -871,7 +872,14 @@ export async function generateBillAndUpdateAgreementAction(
     // --- Rent Calculation and Prepaid Handling ---
     // Use the effective bill date (which may have been shifted when a prepaid
     // aggregated invoice exists) for cycle-based calculations and utilities.
-    let rentAmount = agreement.monthlyRentalPrice; // Assume full rent by default
+    // Use the rent that is valid for THIS bill. An approved rent change is
+    // picked up here once the bill date reaches its effective date; bills
+    // that were already generated are never changed.
+    const rentFromApprovedChange = await applyDueRentChanges(
+      agreement.id,
+      effectiveBillDate,
+    );
+    let rentAmount = rentFromApprovedChange ?? agreement.monthlyRentalPrice; // Assume full rent by default
 
     const billingCycleDays =
       billDateConfiguration || DEFAULT_BILLING_CYCLE_DAYS;

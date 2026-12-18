@@ -1,4 +1,5 @@
 "use server";
+import { sendCredentialsSms } from "@/lib/services/notificationService";
 
 import { logAuditEvent } from "@/lib/services/auditLogService";
 import { revalidatePath } from "next/cache";
@@ -133,6 +134,9 @@ export async function createTenantAction(data: {
         subject: "Your New Tenant Portal Account Credentials",
         html: emailHtml,
       });
+
+      // SMS with the phone number (username) and temporary password.
+      await sendCredentialsSms(data.phone, tempPassword);
     }
 
     const newTenant = await databaseService.createTenant({

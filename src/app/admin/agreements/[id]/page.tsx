@@ -9,6 +9,7 @@ import {
 } from "./client-page";
 import { getUserAndManagedIds } from "@/lib/actions/server-helpers";
 import { redirect } from "next/navigation";
+import { loadAgreementChanges } from "@/lib/agreement-changes";
 
 // Server Component to fetch initial data
 export default async function ViewAgreementPage({
@@ -33,7 +34,11 @@ export default async function ViewAgreementPage({
   });
 
   if (agreementData && !canSeeAllBuildings) {
-    if (agreementData.createdById !== currentUser.id) {
+    const managesThisBuilding =
+      !!agreementData.space?.buildingId &&
+      Array.isArray(managedBuildingIds) &&
+      managedBuildingIds.includes(agreementData.space.buildingId);
+    if (agreementData.createdById !== currentUser.id && !managesThisBuilding) {
       redirect(
         "/admin/agreements?error=" + encodeURIComponent("Access Denied"),
       );
@@ -89,6 +94,11 @@ export default async function ViewAgreementPage({
     } as AgreementWithRelations;
   }
 
+  const changes = agreementData ? await loadAgreementChanges(id) : [];
+  const endDateOnly = agreementData?.endDate
+    ? agreementData.endDate.toISOString().slice(0, 10)
+    : null;
+
   return (
     <Suspense
       fallback={
@@ -97,7 +107,12 @@ export default async function ViewAgreementPage({
         </div>
       }
     >
-      <ViewAgreementClientPage agreement={serializableAgreement} />
+      <ViewAgreementClientPage
+        agreement={serializableAgreement}
+        changes={changes}
+        endDateOnly={endDateOnly}
+        currentUserId={currentUser.id}
+      />
     </Suspense>
   );
 }
